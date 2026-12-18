@@ -5,14 +5,14 @@
 <h3><em>"she loves flowers... so I coded her a garden that never wilts"</em></h3>
 
 <p>
-  An interactive 3D WebGL botanical meadow &amp; cinematic twilight experience built with <strong>Three.js</strong>, custom <strong>GLSL shaders</strong>, <strong>200,000 instanced blades of grass</strong>, <strong>950+ procedural day/night flowers</strong>, and a swarm of glowing fireflies that spell <em>"for you"</em> beneath a rising moon.
+  An interactive 3D WebGL botanical meadow &amp; cinematic twilight experience built with <strong>Three.js</strong>, custom <strong>GLSL shaders</strong>, <strong>200,000 instanced blades of grass</strong>, <strong>19,800+ procedural day/night flowers</strong>, and a swarm of glowing fireflies that spell <em>"for you"</em> beneath a rising moon.
 </p>
 
 <p>
   <img src="https://img.shields.io/badge/THREE.JS-r160-black?style=for-the-badge&logo=threedotjs" alt="Three.js r160" />
   <img src="https://img.shields.io/badge/WEBGL-CUSTOM%20GLSL-blueviolet?style=for-the-badge" alt="WebGL Custom GLSL" />
   <img src="https://img.shields.io/badge/GRASS-200K%20BLADES-2d8a4e?style=for-the-badge" alt="200K Grass Blades" />
-  <img src="https://img.shields.io/badge/FLOWERS-950%2B%20DAY%2FNIGHT-e84a7f?style=for-the-badge" alt="950+ Flowers" />
+  <img src="https://img.shields.io/badge/FLOWERS-19.8K%20DAY%2FNIGHT-e84a7f?style=for-the-badge" alt="19.8K Flowers" />
 </p>
 
 <p>
@@ -53,13 +53,13 @@ The experience unfolds across four continuous acts synchronized with a real-time
 - Each blade carries randomized height, curl/lean factor, wind phase, and palette (`fresh green`, `yellowGreen`, `straw`).
 - Custom vertex wind waves + root-to-tip ambient occlusion and golden-hour rim lighting.
 
-### 🌷 950+ Real 3D Flowers with Glowing Night Twins
+### 🌷 19,800+ Real 3D Flowers with Glowing Night Twins
 - Zero external image dependencies — a **`2048 × 2048` procedural botanical texture atlas** (`atlasDay` + `atlasNight`) is painted onto offscreen canvases at startup across **16 botanical tiles**:
   - Crimson Velvet Rose, Blush Pink Rose, Coral-Pink Peony, Saffron Marigold
   - Pink Lotus, White Stargazer Lily, Magenta Cosmos, Crimson Cosmos
   - Periwinkle Star Flower, Golden Sun-Poppy, Creamy Peach Rose, Violet Hydrangea
   - Purple Lavender &amp; Rose Delphinium Spikes, plus Arching Botanical Ferns
-- Sculpted into 3D cupped petal bowls and crossed upright spikes with individual stalks.
+- **1,800** full-detail stemmed hero &amp; foreground blooms + **18,000** dense valley patchwork flower drifts (`12,000` adaptive on mobile) blanketing the rolling hills all the way to the horizon.
 - Every flower carries a unique `vSeed` so its dusk-to-night bioluminescent bloom unfolds organically rather than all at once:
   ```glsl
   float k = smoothstep(0.0, 1.0, (uNight - 0.15 - vSeed * 0.45) / 0.33);

@@ -310,7 +310,7 @@
 
   <div id="loading-veil">
     <div class="loader-dot"></div>
-    <div class="loader-text">planting 950 flowers &amp; 200,000 blades of grass...</div>
+    <div class="loader-text">planting thousands of flowers &amp; 200,000 blades of grass...</div>
   </div>
 
   <div id="canvas-wrap"></div>
@@ -354,8 +354,8 @@
 
     const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
     const GRASS_COUNT = isMobile ? 140000 : 200000;
-    const MEADOW_FLOWER_COUNT = 950;
-    const DISTANT_BLOOM_COUNT = isMobile ? 1500 : 2400;
+    const MEADOW_FLOWER_COUNT = 1800;
+    const DISTANT_BLOOM_COUNT = isMobile ? 12000 : 18000;
     const HERO_BOUQUET_POS = new THREE.Vector3(0, 0, 0);
 
     // Seeded deterministic PRNG so every reload grows the exact harmonious garden
@@ -1129,19 +1129,22 @@
           vec3 col = mix(dayGrass, duskGrass, uDusk);
           col = mix(col, nightGrass, uNight);
 
-          // Impressionist distant flower carpet visible from high aerial spiral
-          float farMask = smoothstep(14.0, 32.0, dist);
-          float h = hash21(floor(vWorldPos.xz * 2.1));
-          if (h > 0.66) {
-            float cPick = fract(h * 19.7);
+          // Impressionist distant flower carpet visible from high aerial spiral (dense patchwork drifts!)
+          float farMask = smoothstep(10.0, 26.0, dist);
+          float h = hash21(floor(vWorldPos.xz * 2.8));
+          float drift = sin(vWorldPos.x * 0.11 + cos(vWorldPos.z * 0.09) * 1.4) * 0.5 + 0.5;
+          float drift2 = cos(vWorldPos.z * 0.13 - vWorldPos.x * 0.07) * 0.5 + 0.5;
+          if (h > 0.28) {
+            float cPick = fract(h * 7.3 + drift * 0.65 + drift2 * 0.35);
             vec3 flowerDot =
-              cPick < 0.25 ? vec3(0.92, 0.28, 0.42) :
-              cPick < 0.50 ? vec3(0.98, 0.56, 0.18) :
-              cPick < 0.75 ? vec3(0.96, 0.66, 0.78) :
-                             vec3(0.75, 0.42, 0.88);
-            vec3 nightDot = flowerDot * 0.45;
+              cPick < 0.20 ? vec3(0.90, 0.16, 0.28) :
+              cPick < 0.40 ? vec3(0.98, 0.52, 0.12) :
+              cPick < 0.60 ? vec3(0.96, 0.62, 0.76) :
+              cPick < 0.80 ? vec3(0.98, 0.82, 0.24) :
+                             vec3(0.78, 0.34, 0.86);
+            vec3 nightDot = flowerDot * 0.32;
             vec3 dotCol = mix(flowerDot, nightDot, uNight);
-            col = mix(col, dotCol, farMask * 0.75);
+            col = mix(col, dotCol, farMask * 0.88);
           }
 
           // Horizon mist blend
@@ -1536,7 +1539,7 @@
             vec3 col = mix(dayCol, nightCol, k);
 
             // Atmospheric horizon mist
-            float fog = smoothstep(42.0, 120.0, vDist);
+            float fog = smoothstep(48.0, 135.0, vDist);
             vec3 fogDay = vec3(0.90, 0.64, 0.48);
             vec3 fogDusk = vec3(0.72, 0.35, 0.38);
             vec3 fogNight = vec3(0.06, 0.08, 0.17);
@@ -1551,26 +1554,64 @@
 
     const flowerMat = createFlowerMaterial();
 
-    // Build 950 flowers (cupped blossoms + stems + upright lavender & ferns)
-    // Plus 2,000 distant bloom accents for infinite meadow fullness
-    function buildGardenFlowers() {
-      const blossoms = []; // tiles 0..11
-      const spikes = [];   // tiles 12..15
+    // Lightweight 6-triangle convex flower disc for 18,000+ dense valley meadow blooms
+    function createFastMeadowBloomGeometry() {
+      const segs = 6;
+      const positions = [0, 0, 0.08];
+      const uvs = [0.5, 0.5];
+      const indices = [];
+      for (let s = 0; s < segs; s++) {
+        const a = (s / segs) * Math.PI * 2;
+        positions.push(Math.cos(a) * 0.56, Math.sin(a) * 0.56, -0.04);
+        uvs.push(0.5 + Math.cos(a) * 0.46, 0.5 + Math.sin(a) * 0.46);
+      }
+      for (let s = 0; s < segs; s++) {
+        const next = (s + 1) % segs;
+        indices.push(0, 1 + s, 1 + next);
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      return geo;
+    }
 
-      // A) Lush Hero Bouquet right at (0, 0) — 145 showcase flowers & ferns!
-      for (let i = 0; i < 145; i++) {
-        const isSpike = i >= 114;
-        const r = Math.pow(rng(), 0.58) * 2.25;
+    // Build 1,800 full-detail foreground flowers + 18,000 dense valley meadow blooms!
+    function buildGardenFlowers() {
+      const blossoms = [];      // near high-detail tiles 0..11
+      const spikes = [];        // upright lavender & ferns tiles 12..15
+      const valleyBlooms = [];  // 18,000+ dense valley flower carpet tiles 0..11
+
+      // Helper for organic color-drift patch selection (Monet-style flower fields!)
+      function pickDriftTile(x, z) {
+        const w1 = Math.sin(x * 0.12 + Math.cos(z * 0.10) * 1.6) * 0.5 + 0.5;
+        const w2 = Math.cos(z * 0.14 - x * 0.08) * 0.5 + 0.5;
+        const r = rng();
+        if (r < 0.35) {
+          return Math.floor(rng() * 12); // rich mixed wildflowers everywhere
+        }
+        const zone = (w1 * 0.6 + w2 * 0.4);
+        if (zone < 0.22) return pick([0, 0, 7, 1, 2]);       // Crimson roses & coral cosmos drift
+        if (zone < 0.44) return pick([1, 2, 4, 6, 10]);      // Pink peonies, blush roses & lotus drift
+        if (zone < 0.66) return pick([3, 3, 9, 9, 7]);       // Saffron marigold & golden poppy drift
+        if (zone < 0.84) return pick([6, 4, 5, 10, 1]);      // Magenta cosmos, lilies & pastel roses
+        return pick([8, 11, 5, 2, 6]);                       // Violet hydrangea, blue stars & peonies
+      }
+
+      // A) Lush Hero Bouquet right at (0, 0) — 165 showcase flowers & ferns!
+      for (let i = 0; i < 165; i++) {
+        const isSpike = i >= 128;
+        const r = Math.pow(rng(), 0.56) * 2.35;
         const a = rng() * Math.PI * 2;
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        const dome = Math.max(0, 1 - r / 2.4);
+        const dome = Math.max(0, 1 - r / 2.5);
 
         if (isSpike) {
           const tile = pick([12, 12, 13, 14, 15]);
           spikes.push({
             x,
-            y: terrainHeight(x, z) + rand(0.05, 0.32) + dome * 0.25,
+            y: terrainHeight(x, z) + rand(0.04, 0.34) + dome * 0.25,
             z,
             pitch: rand(-0.26, 0.26),
             yaw: rand(0, Math.PI * 2),
@@ -1582,7 +1623,7 @@
         } else {
           // Showcase bouquet mix: Crimson rose, Blush rose, Peony, Marigold, Lotus, Lily, Cosmos, Blue star
           const tile = pick([0, 0, 0, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-          const h = 0.42 + dome * 0.95 + rand(-0.14, 0.24);
+          const h = 0.42 + dome * 0.96 + rand(-0.14, 0.26);
           blossoms.push({
             x,
             y: terrainHeight(x, z) + h,
@@ -1590,7 +1631,7 @@
             pitch: rand(-0.4, 0.4),
             yaw: rand(-0.6, 0.6),
             roll: rand(-0.4, 0.4),
-            scale: rand(0.56, 1.02) * (tile === 5 ? 1.18 : 1.0),
+            scale: rand(0.56, 1.04) * (tile === 5 ? 1.18 : 1.0),
             tile,
             seed: rng(),
             stemBaseY: terrainHeight(x, z)
@@ -1598,17 +1639,17 @@
         }
       }
 
-      // B) 805 Meadow Flowers around the camera walk & rolling hills (with clear grassy center aisle!)
-      const remaining = MEADOW_FLOWER_COUNT - 145;
+      // B) 1,635 Foreground & Midground Flowers packed tightly in r = 2.2m .. 19m!
+      const remaining = MEADOW_FLOWER_COUNT - 165;
       for (let i = 0; i < remaining; i++) {
-        const isSpike = i % 5 === 0;
-        const r = 2.25 + Math.pow(rng(), 0.72) * 34.0;
+        const isSpike = i % 6 === 0;
+        const r = 2.1 + Math.pow(rng(), 0.72) * 17.5;
         const a = rng() * Math.PI * 2;
         let x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        // Keep a natural grassy walkway corridor along +Z approach (z = 2.4..11.5)
-        if (z > 2.4 && z < 11.5 && Math.abs(x) < 0.85) {
-          x += (x >= 0 ? 1 : -1) * (0.9 + rand(0.1, 0.8));
+        // Keep only a narrow grassy center path along camera walk-in (z = 2.6..9.5)
+        if (z > 2.6 && z < 9.5 && Math.abs(x) < 0.62) {
+          x += (x >= 0 ? 1 : -1) * (0.68 + rand(0.08, 0.6));
         }
         const gy = terrainHeight(x, z);
 
@@ -1626,8 +1667,8 @@
             seed: rng()
           });
         } else {
-          const tile = Math.floor(rng() * 12);
-          const h = rand(0.32, 0.96);
+          const tile = pickDriftTile(x, z);
+          const h = rand(0.32, 0.98);
           blossoms.push({
             x,
             y: gy + h,
@@ -1635,7 +1676,7 @@
             pitch: rand(-0.4, 0.4),
             yaw: rand(-0.7, 0.7),
             roll: rand(-0.4, 0.4),
-            scale: rand(0.45, 0.88) * (tile === 5 ? 1.15 : 1.0),
+            scale: rand(0.46, 0.92) * (tile === 5 ? 1.14 : 1.0),
             tile,
             seed: rng(),
             stemBaseY: gy
@@ -1643,93 +1684,68 @@
         }
       }
 
-      // C) Distant meadow blooms (2000 extra lightweight blooms for aerial spiral!)
+      // C) 18,000+ Dense Valley Meadow Blooms covering the ENTIRE rolling garden (r = 2.6m .. 78m)!
       for (let i = 0; i < DISTANT_BLOOM_COUNT; i++) {
-        const r = 18.0 + Math.pow(rng(), 0.7) * 65.0;
+        const r = 2.6 + Math.pow(rng(), 0.78) * 76.0;
         const a = rng() * Math.PI * 2;
-        const x = Math.cos(a) * r;
+        let x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
+        // Keep narrow walk path clear right in front of the lens
+        if (z > 2.6 && z < 9.5 && Math.abs(x) < 0.68) {
+          x += (x >= 0 ? 1 : -1) * (0.75 + rand(0.1, 0.9));
+        }
         const gy = terrainHeight(x, z);
-        const tile = Math.floor(rng() * 12);
-        blossoms.push({
+        const tile = pickDriftTile(x, z);
+        const distBoost = 1.0 + smoothstep(14.0, 65.0, r) * 0.75;
+        valleyBlooms.push({
           x,
-          y: gy + rand(0.35, 0.8),
+          y: gy + rand(0.28, 0.85),
           z,
           pitch: rand(-0.35, 0.35),
-          yaw: rand(0, Math.PI * 2),
+          yaw: rand(-0.8, 0.8),
           roll: rand(-0.35, 0.35),
-          scale: rand(0.55, 1.15),
+          scale: rand(0.62, 1.18) * distBoost,
           tile,
-          seed: rng(),
-          stemBaseY: null // skip stems for distant dots
+          seed: rng()
         });
       }
 
-      // Pack Cupped Blossoms into InstancedBufferGeometry
-      const baseCup = createCuppedFlowerGeometry();
-      const cupGeo = new THREE.InstancedBufferGeometry();
-      cupGeo.index = baseCup.index;
-      cupGeo.attributes.position = baseCup.attributes.position;
-      cupGeo.attributes.uv = baseCup.attributes.uv;
+      function packFlowerInstances(baseGeo, list) {
+        const geo = new THREE.InstancedBufferGeometry();
+        geo.index = baseGeo.index;
+        geo.attributes.position = baseGeo.attributes.position;
+        geo.attributes.uv = baseGeo.attributes.uv;
 
-      const bCount = blossoms.length;
-      const bOffsets = new Float32Array(bCount * 3);
-      const bRotScale = new Float32Array(bCount * 4);
-      const bTileSeed = new Float32Array(bCount * 2);
+        const cnt = list.length;
+        const offsets = new Float32Array(cnt * 3);
+        const rotScale = new Float32Array(cnt * 4);
+        const tileSeed = new Float32Array(cnt * 2);
 
-      for (let i = 0; i < bCount; i++) {
-        const f = blossoms[i];
-        bOffsets[i * 3] = f.x;
-        bOffsets[i * 3 + 1] = f.y;
-        bOffsets[i * 3 + 2] = f.z;
-        bRotScale[i * 4] = f.pitch;
-        bRotScale[i * 4 + 1] = f.yaw;
-        bRotScale[i * 4 + 2] = f.roll;
-        bRotScale[i * 4 + 3] = f.scale;
-        bTileSeed[i * 2] = f.tile;
-        bTileSeed[i * 2 + 1] = f.seed;
+        for (let i = 0; i < cnt; i++) {
+          const f = list[i];
+          offsets[i * 3] = f.x;
+          offsets[i * 3 + 1] = f.y;
+          offsets[i * 3 + 2] = f.z;
+          rotScale[i * 4] = f.pitch;
+          rotScale[i * 4 + 1] = f.yaw;
+          rotScale[i * 4 + 2] = f.roll;
+          rotScale[i * 4 + 3] = f.scale;
+          tileSeed[i * 2] = f.tile;
+          tileSeed[i * 2 + 1] = f.seed;
+        }
+        geo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
+        geo.setAttribute('aRotScale', new THREE.InstancedBufferAttribute(rotScale, 4));
+        geo.setAttribute('aTileSeed', new THREE.InstancedBufferAttribute(tileSeed, 2));
+        geo.instanceCount = cnt;
+
+        const mesh = new THREE.Mesh(geo, flowerMat);
+        mesh.frustumCulled = false;
+        scene.add(mesh);
       }
-      cupGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(bOffsets, 3));
-      cupGeo.setAttribute('aRotScale', new THREE.InstancedBufferAttribute(bRotScale, 4));
-      cupGeo.setAttribute('aTileSeed', new THREE.InstancedBufferAttribute(bTileSeed, 2));
-      cupGeo.instanceCount = bCount;
 
-      const cupMesh = new THREE.Mesh(cupGeo, flowerMat);
-      cupMesh.frustumCulled = false;
-      scene.add(cupMesh);
-
-      // Pack Spikes & Ferns
-      const baseSpike = createCrossedSpikeGeometry();
-      const spikeGeo = new THREE.InstancedBufferGeometry();
-      spikeGeo.index = baseSpike.index;
-      spikeGeo.attributes.position = baseSpike.attributes.position;
-      spikeGeo.attributes.uv = baseSpike.attributes.uv;
-
-      const sCount = spikes.length;
-      const sOffsets = new Float32Array(sCount * 3);
-      const sRotScale = new Float32Array(sCount * 4);
-      const sTileSeed = new Float32Array(sCount * 2);
-
-      for (let i = 0; i < sCount; i++) {
-        const f = spikes[i];
-        sOffsets[i * 3] = f.x;
-        sOffsets[i * 3 + 1] = f.y;
-        sOffsets[i * 3 + 2] = f.z;
-        sRotScale[i * 4] = f.pitch;
-        sRotScale[i * 4 + 1] = f.yaw;
-        sRotScale[i * 4 + 2] = f.roll;
-        sRotScale[i * 4 + 3] = f.scale;
-        sTileSeed[i * 2] = f.tile;
-        sTileSeed[i * 2 + 1] = f.seed;
-      }
-      spikeGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(sOffsets, 3));
-      spikeGeo.setAttribute('aRotScale', new THREE.InstancedBufferAttribute(sRotScale, 4));
-      spikeGeo.setAttribute('aTileSeed', new THREE.InstancedBufferAttribute(sTileSeed, 2));
-      spikeGeo.instanceCount = sCount;
-
-      const spikeMesh = new THREE.Mesh(spikeGeo, flowerMat);
-      spikeMesh.frustumCulled = false;
-      scene.add(spikeMesh);
+      packFlowerInstances(createCuppedFlowerGeometry(), blossoms);
+      packFlowerInstances(createFastMeadowBloomGeometry(), valleyBlooms);
+      packFlowerInstances(createCrossedSpikeGeometry(), spikes);
 
       // Stems for the 950 near/hero blossoms so close-up orbits show crisp green stalks!
       const stemBlossoms = blossoms.filter((b) => b.stemBaseY !== null);
