@@ -425,51 +425,70 @@
         y0: Math.floor(idx / GRID) * TILE
       });
 
-      // Helper to paint an organic ruffled petal onto both day & night canvases
-      function paintPetal(ctx, len, wid, angle, colorInner, colorMid, colorOuter, veinColor, ruffle = 0.08, isNight = false) {
+      // Helper to paint a photorealistic botanical petal with silky striations, curl catchlight & fold shadow
+      function paintPetal(ctx, len, wid, angle, colorInner, colorMid, colorOuter, veinColor, ruffle = 0.08, isNight = false, distOffset = 0, curlRim = true) {
         ctx.save();
         ctx.rotate(angle);
+        ctx.translate(0, -distOffset);
         ctx.beginPath();
         ctx.moveTo(0, 0);
         const steps = 14;
         for (let i = 1; i <= steps; i++) {
           const t = i / steps;
-          const w = Math.sin(t * Math.PI) * wid * (0.65 + 0.35 * t);
+          const w = Math.sin(t * Math.PI) * wid * (0.62 + 0.38 * t);
           const rWave = Math.sin(t * Math.PI * 5) * ruffle * wid * t;
           ctx.lineTo(w + rWave, -len * t);
         }
-        ctx.quadraticCurveTo(0, -len * (1.06 + ruffle * 0.4), -wid * 0.15, -len * 0.98);
+        ctx.quadraticCurveTo(0, -len * (1.06 + ruffle * 0.35), -wid * 0.16, -len * 0.98);
         for (let i = steps; i >= 1; i--) {
           const t = i / steps;
-          const w = Math.sin(t * Math.PI) * wid * (0.65 + 0.35 * t);
+          const w = Math.sin(t * Math.PI) * wid * (0.62 + 0.38 * t);
           const rWave = Math.sin(t * Math.PI * 5 + 1.2) * ruffle * wid * t;
           ctx.lineTo(-w + rWave, -len * t);
         }
         ctx.closePath();
 
-        // Rich dark shadow under overlapping petals for realistic 3D depth (day & night!)
-        ctx.shadowColor = isNight ? 'rgba(6, 0, 14, 0.72)' : 'rgba(20, 4, 12, 0.42)';
-        ctx.shadowBlur = isNight ? 12 : 9;
-        ctx.shadowOffsetY = 3;
+        // Deep overlap shadow underneath each petal for true 3D layering
+        ctx.shadowColor = isNight ? 'rgba(4, 0, 12, 0.78)' : 'rgba(18, 3, 10, 0.48)';
+        ctx.shadowBlur = isNight ? 13 : 10;
+        ctx.shadowOffsetY = 3.5;
 
-        const grad = ctx.createRadialGradient(0, -len * 0.16, len * 0.04, 0, -len * 0.56, len * 0.96);
+        const grad = ctx.createRadialGradient(0, -len * 0.14, len * 0.03, 0, -len * 0.56, len * 0.98);
         grad.addColorStop(0, colorInner);
-        grad.addColorStop(0.58, colorMid);
+        grad.addColorStop(0.55, colorMid);
         grad.addColorStop(1, colorOuter);
         ctx.fillStyle = grad;
         ctx.fill();
         ctx.shadowBlur = 0;
         ctx.shadowOffsetY = 0;
 
-        // Subtle crisp petal edge rim highlight
-        ctx.strokeStyle = isNight ? 'rgba(255, 232, 245, 0.22)' : 'rgba(255, 250, 245, 0.14)';
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
+        // Clip inside petal for silky fibrous micro-striations & natural midrib shading
+        ctx.save();
+        ctx.clip();
+        ctx.lineWidth = 1.05;
+        for (let s = -5; s <= 5; s++) {
+          const frac = s / 5;
+          ctx.strokeStyle = s % 2 === 0
+            ? (isNight ? 'rgba(255, 225, 240, 0.13)' : 'rgba(255, 248, 245, 0.14)')
+            : (isNight ? 'rgba(10, 0, 20, 0.22)' : 'rgba(30, 0, 15, 0.10)');
+          ctx.beginPath();
+          ctx.moveTo(frac * wid * 0.08, -len * 0.04);
+          ctx.quadraticCurveTo(frac * wid * 0.42, -len * 0.52, frac * wid * 0.65, -len * 0.98);
+          ctx.stroke();
+        }
+        ctx.restore();
 
-        // Delicate petal veins
+        // Delicate sunlit/moonlit curl edge highlight along the outer petal lip
+        if (curlRim) {
+          ctx.strokeStyle = isNight ? 'rgba(255, 232, 245, 0.26)' : 'rgba(255, 250, 242, 0.24)';
+          ctx.lineWidth = 1.35;
+          ctx.stroke();
+        }
+
+        // Subtle botanical veins
         if (veinColor) {
           ctx.strokeStyle = veinColor;
-          ctx.lineWidth = 1.3;
+          ctx.lineWidth = 1.15;
           for (let v = -2; v <= 2; v++) {
             ctx.beginPath();
             ctx.moveTo(0, -len * 0.08);
@@ -480,45 +499,76 @@
         ctx.restore();
       }
 
-      // Draw a lush layered rosette (Roses, Peonies, Marigolds, Dahlias)
+      // Draw a lifelike Fibonacci Golden-Angle Spiral Rose / Peony / Marigold
       function drawRosette(idx, cfg) {
         const { cx, cy } = tileCenter(idx);
         const fRng = mulberry32(1000 + idx * 77);
+        const GOLDEN_ANGLE = 2.39996323; // 137.508 degrees
         for (const isNight of [false, true]) {
           const ctx = isNight ? nCtx : dCtx;
           const pal = isNight ? cfg.night : cfg.day;
           ctx.save();
           ctx.translate(cx, cy);
 
-          // Soft ambient core under-glow
-          const bg = ctx.createRadialGradient(0, 0, 10, 0, 0, TILE * 0.45);
+          // Deep velvet under-bowl
+          const bg = ctx.createRadialGradient(0, 0, 8, 0, 0, TILE * 0.44);
           bg.addColorStop(0, pal.core);
           bg.addColorStop(0.55, pal.mid);
           bg.addColorStop(1, 'rgba(0,0,0,0)');
           ctx.fillStyle = bg;
           ctx.beginPath();
-          ctx.arc(0, 0, TILE * 0.45, 0, Math.PI * 2);
+          ctx.arc(0, 0, TILE * 0.44, 0, Math.PI * 2);
           ctx.fill();
 
-          const rings = cfg.rings;
-          for (let r = 0; r < rings.length; r++) {
-            const ring = rings[r];
-            for (let p = 0; p < ring.count; p++) {
-              const a = (p / ring.count) * Math.PI * 2 + ring.offset + (fRng() - 0.5) * 0.18;
-              const len = ring.len * (0.9 + fRng() * 0.18);
-              const wid = ring.wid * (0.9 + fRng() * 0.18);
+          if (cfg.spiralCount) {
+            // True botanical phyllotaxis spiral (outer -> inner bud!)
+            const total = cfg.spiralCount;
+            for (let i = 0; i < total; i++) {
+              const t = i / (total - 1); // 0 = outermost, 1 = innermost bud
+              const a = i * GOLDEN_ANGLE + (fRng() - 0.5) * 0.14;
+              const dist = lerp(cfg.outerDist, cfg.innerDist, Math.pow(t, 0.88));
+              const len = lerp(cfg.outerLen, cfg.innerLen, t) * (0.92 + fRng() * 0.16);
+              const wid = lerp(cfg.outerWid, cfg.innerWid, t) * (0.92 + fRng() * 0.16);
+              // Inner petals sit deeper/darker inside the rosebud fold
+              const innerShade = t > 0.65 ? pal.core : pal.inner;
               paintPetal(
                 ctx,
                 len,
                 wid,
                 a,
-                pal.inner,
+                innerShade,
                 pal.mid,
                 pal.outer,
                 pal.vein,
                 cfg.ruffle,
-                isNight
+                isNight,
+                dist,
+                true
               );
+            }
+          } else {
+            const rings = cfg.rings;
+            for (let r = 0; r < rings.length; r++) {
+              const ring = rings[r];
+              for (let p = 0; p < ring.count; p++) {
+                const a = (p / ring.count) * Math.PI * 2 + ring.offset + (fRng() - 0.5) * 0.18;
+                const len = ring.len * (0.9 + fRng() * 0.18);
+                const wid = ring.wid * (0.9 + fRng() * 0.18);
+                paintPetal(
+                  ctx,
+                  len,
+                  wid,
+                  a,
+                  pal.inner,
+                  pal.mid,
+                  pal.outer,
+                  pal.vein,
+                  cfg.ruffle,
+                  isNight,
+                  0,
+                  true
+                );
+              }
             }
           }
 
@@ -719,62 +769,65 @@
         }
       }
 
-      // 0: Velvet Crimson Rose
+      // 0: Velvet Crimson Rose (Golden-Angle Spiral Phyllotaxis!)
       drawRosette(0, {
-        rings: [
-          { count: 9, len: 215, wid: 120, offset: 0 },
-          { count: 8, len: 165, wid: 98, offset: 0.35 },
-          { count: 6, len: 112, wid: 74, offset: 0.15 },
-          { count: 4, len: 65, wid: 48, offset: 0.5 }
-        ],
+        spiralCount: 38,
+        outerDist: 86,
+        innerDist: 6,
+        outerLen: 142,
+        innerLen: 52,
+        outerWid: 108,
+        innerWid: 42,
         ruffle: 0.08,
         stamen: false,
-        day: { core: '#2e000c', inner: '#5e0418', mid: '#ab0a26', outer: '#e32b46', vein: 'rgba(255,150,165,0.22)' },
-        night: { core: '#3b0012', inner: '#7a0522', mid: '#c4123b', outer: '#ff5277', vein: 'rgba(255,180,200,0.32)' }
+        day: { core: '#26000a', inner: '#590316', mid: '#a80923', outer: '#e32b46', vein: 'rgba(255,150,165,0.18)' },
+        night: { core: '#320010', inner: '#730520', mid: '#bd1138', outer: '#f54c71', vein: 'rgba(255,180,200,0.28)' }
       });
 
-      // 1: Blush Pink Rose
+      // 1: Blush Pink Rose (Golden-Angle Spiral Phyllotaxis!)
       drawRosette(1, {
-        rings: [
-          { count: 9, len: 212, wid: 118, offset: 0.2 },
-          { count: 8, len: 162, wid: 96, offset: 0.6 },
-          { count: 6, len: 110, wid: 72, offset: 0.1 },
-          { count: 4, len: 62, wid: 45, offset: 0.4 }
-        ],
+        spiralCount: 36,
+        outerDist: 84,
+        innerDist: 6,
+        outerLen: 140,
+        innerLen: 50,
+        outerWid: 106,
+        innerWid: 40,
         ruffle: 0.09,
         stamen: false,
-        day: { core: '#942e4b', inner: '#cc4b6c', mid: '#f07d9b', outer: '#ffc4d4', vein: 'rgba(255,245,248,0.3)' },
-        night: { core: '#73163b', inner: '#b5285c', mid: '#e3568a', outer: '#ffa6c9', vein: 'rgba(255,220,235,0.32)' }
+        day: { core: '#8c2642', inner: '#c74667', mid: '#eb7594', outer: '#ffc2d2', vein: 'rgba(255,245,248,0.25)' },
+        night: { core: '#691235', inner: '#ab2456', mid: '#db5084', outer: '#ffa1c5', vein: 'rgba(255,220,235,0.28)' }
       });
 
-      // 2: Fluffy Coral-Pink Peony
+      // 2: Fluffy Coral-Pink Peony (Dense Ruffled Spiral)
       drawRosette(2, {
-        rings: [
-          { count: 12, len: 218, wid: 105, offset: 0 },
-          { count: 10, len: 170, wid: 88, offset: 0.3 },
-          { count: 8, len: 120, wid: 68, offset: 0.15 },
-          { count: 6, len: 75, wid: 48, offset: 0.45 }
-        ],
-        ruffle: 0.16,
+        spiralCount: 44,
+        outerDist: 82,
+        innerDist: 10,
+        outerLen: 142,
+        innerLen: 58,
+        outerWid: 96,
+        innerWid: 44,
+        ruffle: 0.17,
         stamen: true,
-        stamenRadius: 34,
-        day: { core: '#8a143c', inner: '#c92e60', mid: '#f0678e', outer: '#ffb3c8', vein: 'rgba(255,220,235,0.28)' },
-        night: { core: '#700d38', inner: '#b31e5b', mid: '#de4784', outer: '#ff9ec4', vein: 'rgba(255,215,235,0.32)' }
+        stamenRadius: 28,
+        day: { core: '#821138', inner: '#c42b5d', mid: '#eb638a', outer: '#ffb0c6', vein: 'rgba(255,220,235,0.24)' },
+        night: { core: '#660b33', inner: '#ab1a56', mid: '#d9437f', outer: '#fc97bf', vein: 'rgba(255,215,235,0.28)' }
       });
 
-      // 3: Saffron Orange Marigold
+      // 3: Saffron Orange Marigold (Dense Scalloped Floret Spiral)
       drawRosette(3, {
-        rings: [
-          { count: 18, len: 210, wid: 54, offset: 0 },
-          { count: 16, len: 172, wid: 48, offset: 0.2 },
-          { count: 14, len: 132, wid: 42, offset: 0.4 },
-          { count: 10, len: 90, wid: 34, offset: 0.1 },
-          { count: 7, len: 50, wid: 26, offset: 0.3 }
-        ],
-        ruffle: 0.24,
+        spiralCount: 66,
+        outerDist: 92,
+        innerDist: 8,
+        outerLen: 126,
+        innerLen: 44,
+        outerWid: 54,
+        innerWid: 26,
+        ruffle: 0.26,
         stamen: false,
-        day: { core: '#7a2200', inner: '#cc4400', mid: '#fa7000', outer: '#ffae14', vein: 'rgba(255,220,120,0.22)' },
-        night: { core: '#631a00', inner: '#ad3500', mid: '#de5b00', outer: '#ff9f2e', vein: 'rgba(255,210,130,0.28)' }
+        day: { core: '#6e1d00', inner: '#c43f00', mid: '#f56a00', outer: '#ffad14', vein: 'rgba(255,220,120,0.20)' },
+        night: { core: '#591600', inner: '#a33000', mid: '#d65500', outer: '#fc9a28', vein: 'rgba(255,210,130,0.24)' }
       });
 
       // 4: Radiant Pink Lotus / Water-Peony
@@ -861,19 +914,20 @@
         night: { inner: '#6e2f00', mid: '#bd7506', outer: '#e3b836', vein: 'rgba(255,230,150,0.34)', centerInner: '#ffd54f', centerOuter: '#995308', centerGlow: '#ffe89c' }
       });
 
-      // 10: Creamy Peach / White Peony Rose
+      // 10: Creamy Peach / White Peony Rose (Golden-Angle Spiral!)
       drawRosette(10, {
-        rings: [
-          { count: 10, len: 215, wid: 112, offset: 0 },
-          { count: 8, len: 165, wid: 92, offset: 0.35 },
-          { count: 6, len: 112, wid: 68, offset: 0.15 },
-          { count: 4, len: 64, wid: 44, offset: 0.45 }
-        ],
+        spiralCount: 36,
+        outerDist: 84,
+        innerDist: 8,
+        outerLen: 140,
+        innerLen: 52,
+        outerWid: 102,
+        innerWid: 42,
         ruffle: 0.13,
         stamen: true,
-        stamenRadius: 28,
-        day: { core: '#c77a61', inner: '#e8a48e', mid: '#f7d2c4', outer: '#fff0ea', vein: 'rgba(255,255,255,0.36)' },
-        night: { core: '#8c3d46', inner: '#bf656e', mid: '#de959b', outer: '#f2ccd0', vein: 'rgba(255,230,235,0.35)' }
+        stamenRadius: 24,
+        day: { core: '#bf7259', inner: '#e39e88', mid: '#f5ccbe', outer: '#fff0ea', vein: 'rgba(255,255,255,0.30)' },
+        night: { core: '#823740', inner: '#b55e67', mid: '#d68d94', outer: '#f0c7cb', vein: 'rgba(255,230,235,0.30)' }
       });
 
       // 11: Violet Hydrangea / Dahlia Cluster
@@ -1378,7 +1432,7 @@
           const b = a + 1;
           const c = (r + 1) * row + s;
           const d = c + 1;
-          indices.push(a, b, c, b, d, c);
+          indices.push(a, c, b, b, c, d);
         }
       }
 
@@ -1426,10 +1480,11 @@
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geo.setIndex(indices);
+      geo.computeVertexNormals();
       return geo;
     }
 
-    // Build shared Flower ShaderMaterial
+    // Build shared Flower ShaderMaterial (with 3D sunlight, subsurface translucency & moonlit rim)
     function createFlowerMaterial() {
       return new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
@@ -1440,7 +1495,9 @@
           uGrid: { value: GRID },
           uTime: sharedUniforms.uTime,
           uDusk: sharedUniforms.uDusk,
-          uNight: sharedUniforms.uNight
+          uNight: sharedUniforms.uNight,
+          uSunDir: sharedUniforms.uSunDir,
+          uMoonDir: sharedUniforms.uMoonDir
         },
         vertexShader: /* glsl */`
           attribute vec3 aOffset;
@@ -1454,6 +1511,8 @@
           varying float vSeed;
           varying float vDist;
           varying float vTile;
+          varying vec3 vWorldNormal;
+          varying vec3 vWorldPos;
 
           mat3 rotY(float a) {
             float c = cos(a), s = sin(a);
@@ -1480,10 +1539,12 @@
 
             float isSpike = step(11.5, tileIdx);
             vec3 p;
+            vec3 wn;
             if (isSpike > 0.5) {
               // Upright 3D spikes & ferns stay planted vertically in the meadow
               mat3 R = rotY(aRotScale.y) * rotX(aRotScale.x * 0.45) * rotZ(aRotScale.z * 0.45);
               p = R * (position * aRotScale.w);
+              wn = normalize(R * normal);
               float sway = sin(uTime * 1.45 + aOffset.x * 0.31 + aOffset.z * 0.25 + vSeed * 6.28) * 0.06;
               p.x += sway * position.y;
               p.z += cos(uTime * 1.2 + aOffset.z * 0.3 + vSeed * 4.0) * 0.045 * position.y;
@@ -1495,7 +1556,9 @@
 
               mat3 localTilt = rotZ(aRotScale.y) * rotX(aRotScale.x * 0.25) * rotY(aRotScale.z * 0.25);
               vec3 localP = localTilt * (position * aRotScale.w);
+              vec3 localN = localTilt * normal;
               p = camRight * localP.x + camUp * localP.y + camFwd * localP.z;
+              wn = normalize(camRight * localN.x + camUp * localN.y + camFwd * localN.z);
 
               float sway = sin(uTime * 1.45 + aOffset.x * 0.31 + aOffset.z * 0.25 + vSeed * 6.28) * 0.045;
               p.x += sway;
@@ -1503,6 +1566,8 @@
             }
 
             vec3 wp = aOffset + p;
+            vWorldPos = wp;
+            vWorldNormal = wn;
             vec4 mv = viewMatrix * vec4(wp, 1.0);
             vDist = -mv.z;
             gl_Position = projectionMatrix * mv;
@@ -1514,14 +1579,18 @@
           uniform float uDusk;
           uniform float uNight;
           uniform float uGrid;
+          uniform vec3 uSunDir;
+          uniform vec3 uMoonDir;
 
           varying vec2 vUv;
           varying float vSeed;
           varying float vDist;
           varying float vTile;
+          varying vec3 vWorldNormal;
+          varying vec3 vWorldPos;
 
           void main() {
-            // 950 real flowers, each with a glowing night twin
+            // Real flowers, each with a glowing night twin
             vec4 day = texture2D(uAtlasDay, vUv);
             vec4 night = texture2D(uAtlasNight, vUv);
 
@@ -1530,11 +1599,25 @@
             float alpha = mix(day.a, night.a, k);
             if (alpha < 0.44) discard;
 
+            vec3 N = normalize(vWorldNormal);
+            if (!gl_FrontFacing) N = -N;
+            vec3 V = normalize(cameraPosition - vWorldPos);
+            vec3 S = normalize(uSunDir);
+            vec3 M = normalize(uMoonDir);
+
+            // Realistic wrapped sunlight + golden-hour backlit petal translucency
+            float sunWrap = clamp((dot(N, S) + 0.65) / 1.65, 0.0, 1.0);
+            float sss = pow(clamp(dot(-V, S), 0.0001, 1.0), 2.8) * (1.0 - uNight * 0.85);
+            vec3 lightDay = mix(vec3(0.76, 0.72, 0.78), vec3(1.12, 1.02, 0.92), sunWrap);
+            lightDay += vec3(0.32, 0.16, 0.06) * sss * (1.0 - uDusk * 0.25);
+
             // Natural golden-hour sunlit warmth on day petals
-            vec3 dayCol = day.rgb * mix(vec3(1.03, 0.98, 0.92), vec3(0.92, 0.74, 0.70), uDusk);
-            // Controlled, velvety night twin (preserves petal shadows without white blow-out)
+            vec3 dayCol = day.rgb * lightDay * mix(vec3(1.02, 0.98, 0.94), vec3(0.92, 0.72, 0.68), uDusk);
+
+            // Controlled, velvety night twin + subtle cool moonlit rim
             float isFern = step(13.5, vTile);
-            vec3 nightCol = night.rgb * mix(0.88, 0.44, isFern);
+            float moonRim = pow(1.0 - abs(dot(N, V)), 2.2) * max(dot(N, M) * 0.5 + 0.5, 0.0) * 0.22;
+            vec3 nightCol = night.rgb * mix(0.86, 0.42, isFern) + vec3(0.14, 0.22, 0.38) * moonRim * (1.0 - isFern * 0.6);
 
             vec3 col = mix(dayCol, nightCol, k);
 
@@ -1554,7 +1637,7 @@
 
     const flowerMat = createFlowerMaterial();
 
-    // Lightweight 6-triangle convex flower disc for 18,000+ dense valley meadow blooms
+    // Lightweight 6-triangle convex flower disc for dense valley meadow blooms
     function createFastMeadowBloomGeometry() {
       const segs = 6;
       const positions = [0, 0, 0.08];
@@ -1573,14 +1656,69 @@
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geo.setIndex(indices);
+      geo.computeVertexNormals();
       return geo;
     }
 
-    // Build 1,800 full-detail foreground flowers + 18,000 dense valley meadow blooms!
+    // Build non-overlapping 3D Hero Bouquet + Foreground + 18,000 Valley Meadow Blooms + Stem Leaves!
     function buildGardenFlowers() {
       const blossoms = [];      // near high-detail tiles 0..11
       const spikes = [];        // upright lavender & ferns tiles 12..15
-      const valleyBlooms = [];  // 18,000+ dense valley flower carpet tiles 0..11
+      const valleyBlooms = [];  // dense valley flower carpet tiles 0..11
+
+      // Fast zero-GC 3D Spatial Hash so NO two flowers ever intersect or clip into each other!
+      const HASH_RANGE = 90;
+      const CELL_SIZE = 2.0; // >= max possible minSep so 3x3 neighborhood catches every neighbor
+      const GRID_DIM = Math.ceil((HASH_RANGE * 2) / CELL_SIZE);
+      const MAX_PACKED = 24000;
+      const cellHead = new Int32Array(GRID_DIM * GRID_DIM).fill(-1);
+      const px = new Float32Array(MAX_PACKED);
+      const py = new Float32Array(MAX_PACKED);
+      const pz = new Float32Array(MAX_PACKED);
+      const prad = new Float32Array(MAX_PACKED);
+      const pnext = new Int32Array(MAX_PACKED).fill(-1);
+      let pCount = 0;
+
+      function cellCoord(v) {
+        return clamp(Math.floor((v + HASH_RANGE) / CELL_SIZE), 0, GRID_DIM - 1);
+      }
+
+      function tryInsertFlower(x, y, z, rad, sepMult = 1.07) {
+        if (pCount >= MAX_PACKED) return false;
+        const cx = cellCoord(x);
+        const cz = cellCoord(z);
+        const x0 = Math.max(0, cx - 1);
+        const x1 = Math.min(GRID_DIM - 1, cx + 1);
+        const z0 = Math.max(0, cz - 1);
+        const z1 = Math.min(GRID_DIM - 1, cz + 1);
+
+        for (let gz = z0; gz <= z1; gz++) {
+          const rowOff = gz * GRID_DIM;
+          for (let gx = x0; gx <= x1; gx++) {
+            let idx = cellHead[rowOff + gx];
+            while (idx !== -1) {
+              const minSep = (rad + prad[idx]) * sepMult;
+              const dx = x - px[idx];
+              const dy = y - py[idx];
+              const dz = z - pz[idx];
+              if (dx * dx + dy * dy * 0.85 + dz * dz < minSep * minSep) {
+                return false;
+              }
+              idx = pnext[idx];
+            }
+          }
+        }
+
+        const id = pCount++;
+        px[id] = x;
+        py[id] = y;
+        pz[id] = z;
+        prad[id] = rad;
+        const key = cz * GRID_DIM + cx;
+        pnext[id] = cellHead[key];
+        cellHead[key] = id;
+        return true;
+      }
 
       // Helper for organic color-drift patch selection (Monet-style flower fields!)
       function pickDriftTile(x, z) {
@@ -1588,126 +1726,134 @@
         const w2 = Math.cos(z * 0.14 - x * 0.08) * 0.5 + 0.5;
         const r = rng();
         if (r < 0.35) {
-          return Math.floor(rng() * 12); // rich mixed wildflowers everywhere
+          return Math.floor(rng() * 12);
         }
         const zone = (w1 * 0.6 + w2 * 0.4);
-        if (zone < 0.22) return pick([0, 0, 7, 1, 2]);       // Crimson roses & coral cosmos drift
-        if (zone < 0.44) return pick([1, 2, 4, 6, 10]);      // Pink peonies, blush roses & lotus drift
-        if (zone < 0.66) return pick([3, 3, 9, 9, 7]);       // Saffron marigold & golden poppy drift
-        if (zone < 0.84) return pick([6, 4, 5, 10, 1]);      // Magenta cosmos, lilies & pastel roses
-        return pick([8, 11, 5, 2, 6]);                       // Violet hydrangea, blue stars & peonies
+        if (zone < 0.22) return pick([0, 0, 7, 1, 2]);
+        if (zone < 0.44) return pick([1, 2, 4, 6, 10]);
+        if (zone < 0.66) return pick([3, 3, 9, 9, 7]);
+        if (zone < 0.84) return pick([6, 4, 5, 10, 1]);
+        return pick([8, 11, 5, 2, 6]);
       }
 
-      // A) Lush Hero Bouquet right at (0, 0) — 165 showcase flowers & ferns!
-      for (let i = 0; i < 165; i++) {
-        const isSpike = i >= 128;
-        const r = Math.pow(rng(), 0.56) * 2.35;
+      // A) Lush Hero Bouquet right at (0, 0) — dense non-overlapping showcase flowers & ferns!
+      let placedHero = 0;
+      for (let attempt = 0; attempt < 3600 && placedHero < 145; attempt++) {
+        const isSpike = attempt % 5 === 4;
+        const r = Math.pow(rng(), 0.58) * 2.55;
         const a = rng() * Math.PI * 2;
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        const dome = Math.max(0, 1 - r / 2.5);
+        const dome = Math.max(0, 1 - r / 2.65);
 
         if (isSpike) {
           const tile = pick([12, 12, 13, 14, 15]);
+          const scale = rand(0.75, 1.25);
+          const y = terrainHeight(x, z) + rand(0.04, 0.28) + dome * 0.22;
+          if (!tryInsertFlower(x, y + scale * 0.52, z, scale * 0.22, 0.82)) continue;
           spikes.push({
-            x,
-            y: terrainHeight(x, z) + rand(0.04, 0.34) + dome * 0.25,
-            z,
-            pitch: rand(-0.26, 0.26),
+            x, y, z,
+            pitch: rand(-0.24, 0.24),
             yaw: rand(0, Math.PI * 2),
-            roll: rand(-0.24, 0.24),
-            scale: rand(0.95, 1.5),
+            roll: rand(-0.22, 0.22),
+            scale,
             tile,
             seed: rng()
           });
+          placedHero++;
         } else {
-          // Showcase bouquet mix: Crimson rose, Blush rose, Peony, Marigold, Lotus, Lily, Cosmos, Blue star
           const tile = pick([0, 0, 0, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-          const h = 0.42 + dome * 0.96 + rand(-0.14, 0.26);
+          const scale = rand(0.38, 0.68) * (tile === 5 ? 1.12 : 1.0);
+          const h = 0.28 + dome * 1.02 + rand(-0.10, 0.30);
+          const y = terrainHeight(x, z) + h;
+          if (!tryInsertFlower(x, y, z, scale * 0.55, 1.08)) continue;
           blossoms.push({
-            x,
-            y: terrainHeight(x, z) + h,
-            z,
+            x, y, z,
             pitch: rand(-0.4, 0.4),
             yaw: rand(-0.6, 0.6),
             roll: rand(-0.4, 0.4),
-            scale: rand(0.56, 1.04) * (tile === 5 ? 1.18 : 1.0),
+            scale,
             tile,
             seed: rng(),
             stemBaseY: terrainHeight(x, z)
           });
+          placedHero++;
         }
       }
 
-      // B) 1,635 Foreground & Midground Flowers packed tightly in r = 2.2m .. 19m!
-      const remaining = MEADOW_FLOWER_COUNT - 165;
-      for (let i = 0; i < remaining; i++) {
-        const isSpike = i % 6 === 0;
-        const r = 2.1 + Math.pow(rng(), 0.72) * 17.5;
+      // B) Foreground & Midground Flowers packed tightly in r = 2.2m .. 22m without touching!
+      const targetForeground = MEADOW_FLOWER_COUNT - placedHero;
+      let placedFg = 0;
+      for (let attempt = 0; attempt < 14000 && placedFg < targetForeground; attempt++) {
+        const isSpike = attempt % 6 === 0;
+        const r = 2.2 + Math.pow(rng(), 0.72) * 19.8;
         const a = rng() * Math.PI * 2;
         let x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        // Keep only a narrow grassy center path along camera walk-in (z = 2.6..9.5)
-        if (z > 2.6 && z < 9.5 && Math.abs(x) < 0.62) {
-          x += (x >= 0 ? 1 : -1) * (0.68 + rand(0.08, 0.6));
+        // Keep narrow grassy center aisle clear along camera walk-in (z = 2.6..9.5)
+        if (z > 2.6 && z < 9.5 && Math.abs(x) < 0.72) {
+          x += (x >= 0 ? 1 : -1) * (0.78 + rand(0.1, 0.6));
         }
         const gy = terrainHeight(x, z);
 
         if (isSpike) {
           const tile = pick([12, 12, 13, 14, 15]);
+          const scale = rand(0.75, 1.28);
+          const y = gy + rand(0.0, 0.14);
+          if (!tryInsertFlower(x, y + scale * 0.52, z, scale * 0.22, 0.85)) continue;
           spikes.push({
-            x,
-            y: gy + rand(0.0, 0.16),
-            z,
-            pitch: rand(-0.22, 0.22),
+            x, y, z,
+            pitch: rand(-0.2, 0.2),
             yaw: rand(0, Math.PI * 2),
-            roll: rand(-0.22, 0.22),
-            scale: rand(0.8, 1.45),
+            roll: rand(-0.2, 0.2),
+            scale,
             tile,
             seed: rng()
           });
+          placedFg++;
         } else {
           const tile = pickDriftTile(x, z);
-          const h = rand(0.32, 0.98);
+          const scale = rand(0.34, 0.66) * (tile === 5 ? 1.1 : 1.0);
+          const h = rand(0.28, 0.94);
+          const y = gy + h;
+          if (!tryInsertFlower(x, y, z, scale * 0.55, 1.08)) continue;
           blossoms.push({
-            x,
-            y: gy + h,
-            z,
+            x, y, z,
             pitch: rand(-0.4, 0.4),
             yaw: rand(-0.7, 0.7),
             roll: rand(-0.4, 0.4),
-            scale: rand(0.46, 0.92) * (tile === 5 ? 1.14 : 1.0),
+            scale,
             tile,
             seed: rng(),
             stemBaseY: gy
           });
+          placedFg++;
         }
       }
 
-      // C) 18,000+ Dense Valley Meadow Blooms covering the ENTIRE rolling garden (r = 2.6m .. 78m)!
-      for (let i = 0; i < DISTANT_BLOOM_COUNT; i++) {
-        const r = 2.6 + Math.pow(rng(), 0.78) * 76.0;
+      // C) Dense Valley Meadow Blooms across r = 10m .. 78m (non-overlapping in same spatial hash!)
+      let placedValley = 0;
+      for (let attempt = 0; attempt < 55000 && placedValley < DISTANT_BLOOM_COUNT; attempt++) {
+        const r = 10.0 + Math.pow(rng(), 0.76) * 68.0;
         const a = rng() * Math.PI * 2;
-        let x = Math.cos(a) * r;
+        const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        // Keep narrow walk path clear right in front of the lens
-        if (z > 2.6 && z < 9.5 && Math.abs(x) < 0.68) {
-          x += (x >= 0 ? 1 : -1) * (0.75 + rand(0.1, 0.9));
-        }
         const gy = terrainHeight(x, z);
         const tile = pickDriftTile(x, z);
-        const distBoost = 1.0 + smoothstep(14.0, 65.0, r) * 0.75;
+        const distBoost = 1.0 + smoothstep(18.0, 66.0, r) * 0.55;
+        const scale = rand(0.46, 0.84) * distBoost;
+        const y = gy + rand(0.26, 0.84);
+        if (!tryInsertFlower(x, y, z, scale * 0.54, 1.05)) continue;
         valleyBlooms.push({
-          x,
-          y: gy + rand(0.28, 0.85),
-          z,
+          x, y, z,
           pitch: rand(-0.35, 0.35),
           yaw: rand(-0.8, 0.8),
           roll: rand(-0.35, 0.35),
-          scale: rand(0.62, 1.18) * distBoost,
+          scale,
           tile,
           seed: rng()
         });
+        placedValley++;
       }
 
       function packFlowerInstances(baseGeo, list) {
@@ -1715,6 +1861,7 @@
         geo.index = baseGeo.index;
         geo.attributes.position = baseGeo.attributes.position;
         geo.attributes.uv = baseGeo.attributes.uv;
+        geo.attributes.normal = baseGeo.attributes.normal;
 
         const cnt = list.length;
         const offsets = new Float32Array(cnt * 3);
@@ -1747,9 +1894,9 @@
       packFlowerInstances(createFastMeadowBloomGeometry(), valleyBlooms);
       packFlowerInstances(createCrossedSpikeGeometry(), spikes);
 
-      // Stems for the 950 near/hero blossoms so close-up orbits show crisp green stalks!
+      // Stems + 3D Botanical Stem Leaves for every near/hero flower!
       const stemBlossoms = blossoms.filter((b) => b.stemBaseY !== null);
-      const stemGeo = new THREE.CylinderGeometry(0.011, 0.016, 1.0, 5, 1);
+      const stemGeo = new THREE.CylinderGeometry(0.010, 0.015, 1.0, 5, 1);
       stemGeo.translate(0, 0.5, 0);
       const stemMat = new THREE.ShaderMaterial({
         uniforms: {
@@ -1782,13 +1929,72 @@
         const b = stemBlossoms[i];
         const len = Math.max(0.1, b.y - b.stemBaseY);
         dummy.position.set(b.x, b.stemBaseY, b.z);
-        dummy.rotation.set(b.pitch * 0.25, b.yaw, b.roll * 0.25);
+        dummy.rotation.set(0, b.yaw, 0);
         dummy.scale.set(1, len, 1);
         dummy.updateMatrix();
         stemMesh.setMatrixAt(i, dummy.matrix);
       }
       stemMesh.instanceMatrix.needsUpdate = true;
       scene.add(stemMesh);
+
+      // 3D Botanical Leaves sprouting along the stems (2 leaves per stem!)
+      const leafShape = new THREE.Shape();
+      leafShape.moveTo(0, 0);
+      leafShape.quadraticCurveTo(0.06, 0.07, 0.035, 0.16);
+      leafShape.quadraticCurveTo(0, 0.22, 0, 0.25);
+      leafShape.quadraticCurveTo(0, 0.22, -0.035, 0.16);
+      leafShape.quadraticCurveTo(-0.06, 0.07, 0, 0);
+      const leafGeo = new THREE.ShapeGeometry(leafShape, 5);
+      // Bend leaf gently outward
+      const lPos = leafGeo.attributes.position;
+      for (let i = 0; i < lPos.count; i++) {
+        const ly = lPos.getY(i);
+        lPos.setZ(i, Math.pow(ly / 0.25, 1.6) * 0.05);
+      }
+      leafGeo.computeVertexNormals();
+      const leafMat = new THREE.ShaderMaterial({
+        side: THREE.DoubleSide,
+        uniforms: {
+          uDusk: sharedUniforms.uDusk,
+          uNight: sharedUniforms.uNight
+        },
+        vertexShader: /* glsl */`
+          varying float vY;
+          void main() {
+            vY = clamp(position.y / 0.25, 0.0, 1.0);
+            gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */`
+          uniform float uDusk;
+          uniform float uNight;
+          varying float vY;
+          void main() {
+            vec3 day = mix(vec3(0.11, 0.30, 0.09), vec3(0.28, 0.52, 0.16), vY);
+            vec3 dusk = day * vec3(0.86, 0.65, 0.58);
+            vec3 night = mix(vec3(0.02, 0.055, 0.045), vec3(0.05, 0.13, 0.11), vY);
+            vec3 col = mix(mix(day, dusk, uDusk), night, uNight);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `
+      });
+      const leafMesh = new THREE.InstancedMesh(leafGeo, leafMat, stemBlossoms.length * 2);
+      let lIdx = 0;
+      for (let i = 0; i < stemBlossoms.length; i++) {
+        const b = stemBlossoms[i];
+        const len = Math.max(0.1, b.y - b.stemBaseY);
+        for (let k = 0; k < 2; k++) {
+          const hFrac = k === 0 ? 0.38 : 0.62;
+          dummy.position.set(b.x, b.stemBaseY + len * hFrac, b.z);
+          dummy.rotation.set(0.85 + rand(-0.2, 0.2), b.yaw + k * 2.7 + rand(-0.3, 0.3), rand(-0.2, 0.2));
+          const ls = clamp(b.scale * 1.15, 0.65, 1.35);
+          dummy.scale.set(ls, ls, ls);
+          dummy.updateMatrix();
+          leafMesh.setMatrixAt(lIdx++, dummy.matrix);
+        }
+      }
+      leafMesh.instanceMatrix.needsUpdate = true;
+      scene.add(leafMesh);
     }
 
     buildGardenFlowers();
