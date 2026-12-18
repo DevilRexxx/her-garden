@@ -161,28 +161,33 @@
     /* Subtle Interactive Controls Dock */
     #controls-dock {
       position: fixed;
-      bottom: clamp(16px, 3vh, 26px);
+      bottom: clamp(14px, 2.8vh, 24px);
       left: 50%;
       transform: translateX(-50%);
       z-index: 12;
       display: flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
+      gap: 4px;
+      padding: 5px 8px;
       border-radius: 999px;
-      background: var(--glass-bg);
-      border: 1px solid var(--glass-border);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+      background: rgba(12, 13, 22, 0.36);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.6s ease, transform 0.4s ease;
     }
 
     #controls-dock.visible {
-      opacity: 1;
+      opacity: 0.42;
       pointer-events: auto;
+    }
+
+    #controls-dock.visible:hover,
+    #controls-dock.visible:focus-within {
+      opacity: 0.96;
     }
 
     .dock-btn {
@@ -313,7 +318,7 @@
   <div id="intro-overlay">
     <div class="intro-pov">POV</div>
     <h1 class="intro-title">she loves flowers...</h1>
-    <p class="intro-sub">so I coded her a garden that never wilts</p>
+    <p class="intro-sub">so I coded her a garden<br />that never wilts</p>
   </div>
 
   <div id="clock-hud">
@@ -348,9 +353,9 @@
     const SKY_MESSAGE = (params.get('to') || 'for you').slice(0, 26);
 
     const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
-    const GRASS_COUNT = isMobile ? 130000 : 200000;
+    const GRASS_COUNT = isMobile ? 140000 : 200000;
     const MEADOW_FLOWER_COUNT = 950;
-    const DISTANT_BLOOM_COUNT = isMobile ? 1200 : 2000;
+    const DISTANT_BLOOM_COUNT = isMobile ? 1500 : 2400;
     const HERO_BOUQUET_POS = new THREE.Vector3(0, 0, 0);
 
     // Seeded deterministic PRNG so every reload grows the exact harmonious garden
@@ -421,12 +426,12 @@
       });
 
       // Helper to paint an organic ruffled petal onto both day & night canvases
-      function paintPetal(ctx, len, wid, angle, colorInner, colorMid, colorOuter, veinColor, ruffle = 0.08, glow = false) {
+      function paintPetal(ctx, len, wid, angle, colorInner, colorMid, colorOuter, veinColor, ruffle = 0.08, isNight = false) {
         ctx.save();
         ctx.rotate(angle);
         ctx.beginPath();
         ctx.moveTo(0, 0);
-        const steps = 12;
+        const steps = 14;
         for (let i = 1; i <= steps; i++) {
           const t = i / steps;
           const w = Math.sin(t * Math.PI) * wid * (0.65 + 0.35 * t);
@@ -442,22 +447,29 @@
         }
         ctx.closePath();
 
-        const grad = ctx.createRadialGradient(0, -len * 0.18, len * 0.04, 0, -len * 0.55, len * 0.95);
+        // Rich dark shadow under overlapping petals for realistic 3D depth (day & night!)
+        ctx.shadowColor = isNight ? 'rgba(6, 0, 14, 0.72)' : 'rgba(20, 4, 12, 0.42)';
+        ctx.shadowBlur = isNight ? 12 : 9;
+        ctx.shadowOffsetY = 3;
+
+        const grad = ctx.createRadialGradient(0, -len * 0.16, len * 0.04, 0, -len * 0.56, len * 0.96);
         grad.addColorStop(0, colorInner);
-        grad.addColorStop(0.55, colorMid);
+        grad.addColorStop(0.58, colorMid);
         grad.addColorStop(1, colorOuter);
         ctx.fillStyle = grad;
-        if (glow) {
-          ctx.shadowColor = colorOuter;
-          ctx.shadowBlur = 14;
-        }
         ctx.fill();
         ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        // Subtle crisp petal edge rim highlight
+        ctx.strokeStyle = isNight ? 'rgba(255, 232, 245, 0.22)' : 'rgba(255, 250, 245, 0.14)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
 
         // Delicate petal veins
         if (veinColor) {
           ctx.strokeStyle = veinColor;
-          ctx.lineWidth = 1.4;
+          ctx.lineWidth = 1.3;
           for (let v = -2; v <= 2; v++) {
             ctx.beginPath();
             ctx.moveTo(0, -len * 0.08);
@@ -717,8 +729,8 @@
         ],
         ruffle: 0.08,
         stamen: false,
-        day: { core: '#3b0010', inner: '#6e051d', mid: '#b80c2b', outer: '#e8344c', vein: 'rgba(255,150,165,0.22)' },
-        night: { core: '#820028', inner: '#c90a3d', mid: '#ff245b', outer: '#ff7096', vein: 'rgba(255,205,220,0.42)' }
+        day: { core: '#2e000c', inner: '#5e0418', mid: '#ab0a26', outer: '#e32b46', vein: 'rgba(255,150,165,0.22)' },
+        night: { core: '#3b0012', inner: '#7a0522', mid: '#c4123b', outer: '#ff5277', vein: 'rgba(255,180,200,0.32)' }
       });
 
       // 1: Blush Pink Rose
@@ -731,8 +743,8 @@
         ],
         ruffle: 0.09,
         stamen: false,
-        day: { core: '#a83c59', inner: '#d95b7a', mid: '#f58ca6', outer: '#ffd0dc', vein: 'rgba(255,245,248,0.32)' },
-        night: { core: '#d6286e', inner: '#ff528e', mid: '#ff8fb8', outer: '#ffdbf0', vein: 'rgba(255,255,255,0.45)' }
+        day: { core: '#942e4b', inner: '#cc4b6c', mid: '#f07d9b', outer: '#ffc4d4', vein: 'rgba(255,245,248,0.3)' },
+        night: { core: '#73163b', inner: '#b5285c', mid: '#e3568a', outer: '#ffa6c9', vein: 'rgba(255,220,235,0.32)' }
       });
 
       // 2: Fluffy Coral-Pink Peony
@@ -746,8 +758,8 @@
         ruffle: 0.16,
         stamen: true,
         stamenRadius: 34,
-        day: { core: '#9e1946', inner: '#d43568', mid: '#f47297', outer: '#ffb8cc', vein: 'rgba(255,220,235,0.28)' },
-        night: { core: '#d91670', inner: '#ff368d', mid: '#ff7cb8', outer: '#ffd1eb', vein: 'rgba(255,245,255,0.45)' }
+        day: { core: '#8a143c', inner: '#c92e60', mid: '#f0678e', outer: '#ffb3c8', vein: 'rgba(255,220,235,0.28)' },
+        night: { core: '#700d38', inner: '#b31e5b', mid: '#de4784', outer: '#ff9ec4', vein: 'rgba(255,215,235,0.32)' }
       });
 
       // 3: Saffron Orange Marigold
@@ -761,11 +773,11 @@
         ],
         ruffle: 0.24,
         stamen: false,
-        day: { core: '#8f2900', inner: '#d94c00', mid: '#ff7700', outer: '#ffb319', vein: 'rgba(255,220,120,0.25)' },
-        night: { core: '#c43a00', inner: '#ff6600', mid: '#ff9d26', outer: '#ffe169', vein: 'rgba(255,250,190,0.42)' }
+        day: { core: '#7a2200', inner: '#cc4400', mid: '#fa7000', outer: '#ffae14', vein: 'rgba(255,220,120,0.22)' },
+        night: { core: '#631a00', inner: '#ad3500', mid: '#de5b00', outer: '#ff9f2e', vein: 'rgba(255,210,130,0.28)' }
       });
 
-      // 4: Radiant Pink Lotus / Water-Peony (iconic in night frames!)
+      // 4: Radiant Pink Lotus / Water-Peony
       drawOpenFlower(4, {
         layers: 2,
         petals: 10,
@@ -775,8 +787,8 @@
         centerRadius: 48,
         filaments: false,
         speckles: false,
-        day: { inner: '#ffd166', mid: '#f24b82', outer: '#ffc2d9', vein: 'rgba(255,240,248,0.35)', centerInner: '#ffbe0b', centerOuter: '#fb5607', centerGlow: '#fff9c4' },
-        night: { inner: '#ffe57f', mid: '#ff2e88', outer: '#ffb3de', vein: 'rgba(255,255,255,0.5)', centerInner: '#fff176', centerOuter: '#ff8a00', centerGlow: '#ffffff' }
+        day: { inner: '#f5be4f', mid: '#e8437a', outer: '#ffbad4', vein: 'rgba(255,240,248,0.35)', centerInner: '#ffbe0b', centerOuter: '#fb5607', centerGlow: '#ffe082' },
+        night: { inner: '#ffb74d', mid: '#bf1f62', outer: '#f57db2', vein: 'rgba(255,220,240,0.36)', centerInner: '#ffd54f', centerOuter: '#e65100', centerGlow: '#ffe8a3' }
       });
 
       // 5: White Stargazer / Madonna Lily
@@ -789,8 +801,8 @@
         centerRadius: 34,
         filaments: true,
         speckles: true,
-        day: { inner: '#d8ecc4', mid: '#faf6ef', outer: '#ffffff', vein: 'rgba(210,220,195,0.32)', centerInner: '#c8df9e', centerOuter: 'rgba(210,230,170,0)', centerGlow: '#e8fff7' },
-        night: { inner: '#9bf6ff', mid: '#eef9ff', outer: '#ffffff', vein: 'rgba(180,245,255,0.45)', centerInner: '#a0ffe6', centerOuter: 'rgba(130,255,230,0)', centerGlow: '#ffffff' }
+        day: { inner: '#d4e6be', mid: '#f5f0e8', outer: '#ffffff', vein: 'rgba(200,210,185,0.32)', centerInner: '#c8df9e', centerOuter: 'rgba(210,230,170,0)', centerGlow: '#ccebe2' },
+        night: { inner: '#4d7a94', mid: '#8cb3cc', outer: '#cfe4f2', vein: 'rgba(180,220,245,0.35)', centerInner: '#6cb8a6', centerOuter: 'rgba(90,170,150,0)', centerGlow: '#dff7ff' }
       });
 
       // 6: Magenta Cosmos
@@ -803,8 +815,8 @@
         centerRadius: 44,
         filaments: false,
         speckles: false,
-        day: { inner: '#7a0a3c', mid: '#c81d66', outer: '#f772ab', vein: 'rgba(255,190,225,0.3)', centerInner: '#ffca28', centerOuter: '#c66900', centerGlow: '#fff59d' },
-        night: { inner: '#9d0b5e', mid: '#f0298c', outer: '#ffa6d5', vein: 'rgba(255,230,250,0.48)', centerInner: '#ffe082', centerOuter: '#ff8f00', centerGlow: '#ffffff' }
+        day: { inner: '#6e0836', mid: '#bf195f', outer: '#f26ba4', vein: 'rgba(255,190,225,0.3)', centerInner: '#ffca28', centerOuter: '#c66900', centerGlow: '#ffe082' },
+        night: { inner: '#5c0635', mid: '#a61760', outer: '#e0589c', vein: 'rgba(255,205,235,0.32)', centerInner: '#ffd54f', centerOuter: '#c66900', centerGlow: '#ffe89c' }
       });
 
       // 7: Crimson / Coral Cosmos
@@ -817,8 +829,8 @@
         centerRadius: 42,
         filaments: false,
         speckles: false,
-        day: { inner: '#660015', mid: '#bd1638', outer: '#ff5e6c', vein: 'rgba(255,200,195,0.28)', centerInner: '#ffd166', centerOuter: '#b85c00', centerGlow: '#fff4b8' },
-        night: { inner: '#990024', mid: '#ff1f4b', outer: '#ff8fa3', vein: 'rgba(255,220,225,0.45)', centerInner: '#ffe57f', centerOuter: '#ff7300', centerGlow: '#ffffff' }
+        day: { inner: '#5e0013', mid: '#b51435', outer: '#f55664', vein: 'rgba(255,200,195,0.28)', centerInner: '#ffd166', centerOuter: '#b85c00', centerGlow: '#ffe082' },
+        night: { inner: '#590016', mid: '#a81132', outer: '#e8516c', vein: 'rgba(255,195,205,0.32)', centerInner: '#ffd54f', centerOuter: '#b85c00', centerGlow: '#ffe89c' }
       });
 
       // 8: Periwinkle / Sky-Blue Star Flower
@@ -831,8 +843,8 @@
         centerRadius: 34,
         filaments: false,
         speckles: false,
-        day: { inner: '#f3f7ff', mid: '#7ea8ff', outer: '#b8d3ff', vein: 'rgba(255,255,255,0.45)', centerInner: '#ffe066', centerOuter: '#c48f18', centerGlow: '#ffffff' },
-        night: { inner: '#ffffff', mid: '#5cc8ff', outer: '#bde8ff', vein: 'rgba(220,250,255,0.55)', centerInner: '#fff8c4', centerOuter: '#70e1ff', centerGlow: '#ffffff' }
+        day: { inner: '#e8effc', mid: '#729ef5', outer: '#adc9ff', vein: 'rgba(255,255,255,0.4)', centerInner: '#ffe066', centerOuter: '#c48f18', centerGlow: '#fff0a6' },
+        night: { inner: '#9ac7eb', mid: '#3a7cb8', outer: '#7ab5e8', vein: 'rgba(200,235,255,0.4)', centerInner: '#ffd54f', centerOuter: '#9e6c10', centerGlow: '#fff0b3' }
       });
 
       // 9: Golden Sun-Poppy / Buttercup
@@ -845,8 +857,8 @@
         centerRadius: 42,
         filaments: false,
         speckles: false,
-        day: { inner: '#8a3c00', mid: '#f59e0b', outer: '#fde047', vein: 'rgba(255,245,180,0.35)', centerInner: '#4a1d05', centerOuter: '#995308', centerGlow: '#fff59d' },
-        night: { inner: '#c25900', mid: '#ffb703', outer: '#fff07c', vein: 'rgba(255,255,210,0.5)', centerInner: '#ffe066', centerOuter: '#fb8500', centerGlow: '#ffffff' }
+        day: { inner: '#7d3600', mid: '#eb9307', outer: '#f7d63e', vein: 'rgba(255,245,180,0.32)', centerInner: '#4a1d05', centerOuter: '#995308', centerGlow: '#ffe082' },
+        night: { inner: '#6e2f00', mid: '#bd7506', outer: '#e3b836', vein: 'rgba(255,230,150,0.34)', centerInner: '#ffd54f', centerOuter: '#995308', centerGlow: '#ffe89c' }
       });
 
       // 10: Creamy Peach / White Peony Rose
@@ -860,8 +872,8 @@
         ruffle: 0.13,
         stamen: true,
         stamenRadius: 28,
-        day: { core: '#d98c72', inner: '#f2b5a0', mid: '#fde0d4', outer: '#fff7f3', vein: 'rgba(255,255,255,0.4)', },
-        night: { core: '#ff8a7a', inner: '#ffb5a7', mid: '#ffe4dc', outer: '#ffffff', vein: 'rgba(255,255,255,0.55)' }
+        day: { core: '#c77a61', inner: '#e8a48e', mid: '#f7d2c4', outer: '#fff0ea', vein: 'rgba(255,255,255,0.36)' },
+        night: { core: '#8c3d46', inner: '#bf656e', mid: '#de959b', outer: '#f2ccd0', vein: 'rgba(255,230,235,0.35)' }
       });
 
       // 11: Violet Hydrangea / Dahlia Cluster
@@ -875,20 +887,20 @@
         ruffle: 0.14,
         stamen: true,
         stamenRadius: 26,
-        day: { core: '#3b1566', inner: '#6c2eb8', mid: '#9d6be8', outer: '#d9bfff', vein: 'rgba(240,225,255,0.32)' },
-        night: { core: '#5d14b3', inner: '#9b3dff', mid: '#c48aff', outer: '#f0dcff', vein: 'rgba(255,245,255,0.5)' }
+        day: { core: '#331159', inner: '#6228ab', mid: '#925ee0', outer: '#d1b5fa', vein: 'rgba(240,225,255,0.3)' },
+        night: { core: '#2e0f57', inner: '#5a229e', mid: '#884ec9', outer: '#ba8ef2', vein: 'rgba(235,215,255,0.35)' }
       });
 
       // 12: Purple Lavender Spike
       drawSpike(12,
-        { bright: '#b388ff', mid: '#6f32c9' },
-        { bright: '#e5ccff', mid: '#9b4dff' }
+        { bright: '#ad80fa', mid: '#682bbf' },
+        { bright: '#b38cff', mid: '#6028a8' }
       );
 
       // 13: Rose-Violet Delphinium Spike
       drawSpike(13,
-        { bright: '#f48fb1', mid: '#ad2d73' },
-        { bright: '#ffcce5', mid: '#ff4da6' }
+        { bright: '#f086aa', mid: '#a3286b' },
+        { bright: '#e37aa8', mid: '#8f1f5c' }
       );
 
       // 14 & 15: Lush Botanical Ferns
@@ -944,9 +956,9 @@
 
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.32, // strength (rises smoothly at night)
-      0.55, // radius
-      0.72  // threshold
+      0.08, // subtle natural bloom so flowers never wash out
+      0.32, // tight radius
+      0.86  // high threshold: only brightest fireflies, moon & flower hearts bloom
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -1332,7 +1344,7 @@
     // =========================================================================
     const { texDay, texNight, GRID } = createBotanicalAtlases();
 
-    // Sculpted 3D Cupped Blossom Geometry (deep sculptural petal bowl + inner rosette crown)
+    // Sculpted 3D Rounded Rosette Geometry (convex toward viewer in +Z, wraps slightly back around stem)
     function createCuppedFlowerGeometry() {
       const radialSegs = 18;
       const rings = 4;
@@ -1340,19 +1352,18 @@
       const uvs = [];
       const indices = [];
 
-      // Concentric rings forming a natural 3D petal bowl
       for (let r = 0; r <= rings; r++) {
         const rn = r / rings;
-        const radius = rn * 0.58;
-        const cupY = Math.pow(rn, 1.45) * 0.24 - 0.06;
+        const radius = rn * 0.56;
+        // Center protrudes +0.12 toward viewer; outer petals curve back to -0.08
+        const domeZ = 0.12 - Math.pow(rn, 1.4) * 0.20;
         for (let s = 0; s <= radialSegs; s++) {
           const a = (s / radialSegs) * Math.PI * 2;
-          const wave = Math.sin(a * 5.0) * 0.032 * rn;
+          const wave = Math.sin(a * 5.0) * 0.025 * rn;
           const x = Math.cos(a) * radius;
-          const z = Math.sin(a) * radius;
-          const y = cupY + wave;
+          const y = Math.sin(a) * radius;
+          const z = domeZ + wave;
           positions.push(x, y, z);
-          // Map onto unit [0..1] tile UV
           uvs.push(0.5 + Math.cos(a) * rn * 0.46, 0.5 + Math.sin(a) * rn * 0.46);
         }
       }
@@ -1364,31 +1375,7 @@
           const b = a + 1;
           const c = (r + 1) * row + s;
           const d = c + 1;
-          indices.push(a, c, b, b, c, d);
-        }
-      }
-
-      // Inner secondary raised crown ring so roses/peonies/marigolds look plush from every side
-      const baseV = positions.length / 3;
-      const innerSegs = 14;
-      for (let r = 0; r <= 2; r++) {
-        const rn = r / 2;
-        const radius = rn * 0.36;
-        const cupY = 0.03 + Math.pow(rn, 1.2) * 0.23;
-        for (let s = 0; s <= innerSegs; s++) {
-          const a = (s / innerSegs) * Math.PI * 2 + 0.25;
-          positions.push(Math.cos(a) * radius, cupY, Math.sin(a) * radius);
-          uvs.push(0.5 + Math.cos(a) * rn * 0.38, 0.5 + Math.sin(a) * rn * 0.38);
-        }
-      }
-      const iRow = innerSegs + 1;
-      for (let r = 0; r < 2; r++) {
-        for (let s = 0; s < innerSegs; s++) {
-          const a = baseV + r * iRow + s;
-          const b = a + 1;
-          const c = baseV + (r + 1) * iRow + s;
-          const d = c + 1;
-          indices.push(a, c, b, b, c, d);
+          indices.push(a, b, c, b, d, c);
         }
       }
 
@@ -1400,25 +1387,24 @@
       return geo;
     }
 
-    // Upright Crossed 3D Geometry for Lavender Spikes & Arching Ferns
+    // Upright Crossed 3D Geometry (3 intersecting planes) for Lavender Spikes & Arching Ferns
     function createCrossedSpikeGeometry() {
       const positions = [];
       const uvs = [];
       const indices = [];
 
-      const planes = 2;
+      const planes = 3;
       for (let p = 0; p < planes; p++) {
-        const angle = (p / planes) * Math.PI * 0.52;
+        const angle = (p / planes) * Math.PI;
         const cs = Math.cos(angle);
         const sn = Math.sin(angle);
         const base = positions.length / 3;
         const segsY = 4;
         for (let i = 0; i <= segsY; i++) {
           const t = i / segsY;
-          const arch = Math.pow(t, 1.8) * 0.22;
-          const w = 0.44;
+          const arch = Math.pow(t, 1.8) * 0.18;
+          const w = 0.42;
           const y = t * 1.15;
-          // Left & right vertices
           positions.push(-w * cs, y, -w * sn + arch);
           positions.push(w * cs, y, w * sn + arch);
           uvs.push(0.05, t);
@@ -1486,17 +1472,32 @@
 
             float col = mod(tileIdx, uGrid);
             float row = floor((tileIdx + 0.1) / uGrid);
-            // Note: Canvas y=0 is top, WebGL texture v=1 is top
             vec2 tileOrigin = vec2(col, (uGrid - 1.0) - row) / uGrid;
             vUv = tileOrigin + uv / uGrid;
 
-            mat3 R = rotY(aRotScale.y) * rotX(aRotScale.x) * rotZ(aRotScale.z);
-            vec3 p = R * (position * aRotScale.w);
+            float isSpike = step(11.5, tileIdx);
+            vec3 p;
+            if (isSpike > 0.5) {
+              // Upright 3D spikes & ferns stay planted vertically in the meadow
+              mat3 R = rotY(aRotScale.y) * rotX(aRotScale.x * 0.45) * rotZ(aRotScale.z * 0.45);
+              p = R * (position * aRotScale.w);
+              float sway = sin(uTime * 1.45 + aOffset.x * 0.31 + aOffset.z * 0.25 + vSeed * 6.28) * 0.06;
+              p.x += sway * position.y;
+              p.z += cos(uTime * 1.2 + aOffset.z * 0.3 + vSeed * 4.0) * 0.045 * position.y;
+            } else {
+              // Camera-facing soft-billboarded 3D rosette dome (matches lush full-bloom video look)
+              vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+              vec3 camUp    = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+              vec3 camFwd   = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]);
 
-            // Gentle breeze sway synchronized with meadow grass
-            float sway = sin(uTime * 1.45 + aOffset.x * 0.31 + aOffset.z * 0.25 + vSeed * 6.28) * 0.055;
-            p.x += sway * (0.6 + position.y);
-            p.z += cos(uTime * 1.2 + aOffset.z * 0.3 + vSeed * 4.0) * 0.04 * (0.6 + position.y);
+              mat3 localTilt = rotZ(aRotScale.y) * rotX(aRotScale.x * 0.25) * rotY(aRotScale.z * 0.25);
+              vec3 localP = localTilt * (position * aRotScale.w);
+              p = camRight * localP.x + camUp * localP.y + camFwd * localP.z;
+
+              float sway = sin(uTime * 1.45 + aOffset.x * 0.31 + aOffset.z * 0.25 + vSeed * 6.28) * 0.045;
+              p.x += sway;
+              p.z += cos(uTime * 1.2 + aOffset.z * 0.3 + vSeed * 4.0) * 0.035;
+            }
 
             vec3 wp = aOffset + p;
             vec4 mv = viewMatrix * vec4(wp, 1.0);
@@ -1524,18 +1525,18 @@
             // every flower changes at its own moment
             float k = smoothstep(0.0, 1.0, (uNight - 0.15 - vSeed * 0.45) / 0.33);
             float alpha = mix(day.a, night.a, k);
-            if (alpha < 0.42) discard;
+            if (alpha < 0.44) discard;
 
-            // Warm golden-hour sunlit boost on day petals
-            vec3 dayCol = day.rgb * mix(vec3(1.06, 0.99, 0.92), vec3(0.95, 0.76, 0.72), uDusk);
-            // Bioluminescent night bloom (slightly toned down for ferns tile >= 14)
+            // Natural golden-hour sunlit warmth on day petals
+            vec3 dayCol = day.rgb * mix(vec3(1.03, 0.98, 0.92), vec3(0.92, 0.74, 0.70), uDusk);
+            // Controlled, velvety night twin (preserves petal shadows without white blow-out)
             float isFern = step(13.5, vTile);
-            vec3 nightBoost = night.rgb * mix(1.42, 0.65, isFern);
+            vec3 nightCol = night.rgb * mix(0.88, 0.44, isFern);
 
-            vec3 col = mix(dayCol, nightBoost, k);
+            vec3 col = mix(dayCol, nightCol, k);
 
             // Atmospheric horizon mist
-            float fog = smoothstep(42.0, 118.0, vDist);
+            float fog = smoothstep(42.0, 120.0, vDist);
             vec3 fogDay = vec3(0.90, 0.64, 0.48);
             vec3 fogDusk = vec3(0.72, 0.35, 0.38);
             vec3 fogNight = vec3(0.06, 0.08, 0.17);
@@ -1556,42 +1557,40 @@
       const blossoms = []; // tiles 0..11
       const spikes = [];   // tiles 12..15
 
-      // A) Lush Hero Bouquet right at (0, 0) — 130 showcase flowers & ferns!
-      for (let i = 0; i < 130; i++) {
-        const isSpike = i >= 102;
-        const r = Math.pow(rng(), 0.6) * 2.35;
+      // A) Lush Hero Bouquet right at (0, 0) — 145 showcase flowers & ferns!
+      for (let i = 0; i < 145; i++) {
+        const isSpike = i >= 114;
+        const r = Math.pow(rng(), 0.58) * 2.25;
         const a = rng() * Math.PI * 2;
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        const dome = Math.max(0, 1 - r / 2.55);
+        const dome = Math.max(0, 1 - r / 2.4);
 
         if (isSpike) {
           const tile = pick([12, 12, 13, 14, 15]);
           spikes.push({
             x,
-            y: terrainHeight(x, z) + rand(0.05, 0.35) + dome * 0.28,
+            y: terrainHeight(x, z) + rand(0.05, 0.32) + dome * 0.25,
             z,
-            pitch: rand(-0.28, 0.28),
+            pitch: rand(-0.26, 0.26),
             yaw: rand(0, Math.PI * 2),
-            roll: rand(-0.25, 0.25),
-            scale: rand(0.85, 1.45),
+            roll: rand(-0.24, 0.24),
+            scale: rand(0.95, 1.5),
             tile,
             seed: rng()
           });
         } else {
           // Showcase bouquet mix: Crimson rose, Blush rose, Peony, Marigold, Lotus, Lily, Cosmos, Blue star
-          const tile = pick([0, 0, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
-          const h = 0.42 + dome * 0.92 + rand(-0.14, 0.24);
-          // Tilt outward naturally from the bouquet center like real stems!
-          const tiltOut = 0.25 + (r / 2.35) * 0.62;
+          const tile = pick([0, 0, 0, 1, 2, 2, 3, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+          const h = 0.42 + dome * 0.95 + rand(-0.14, 0.24);
           blossoms.push({
             x,
             y: terrainHeight(x, z) + h,
             z,
-            pitch: Math.cos(a) * tiltOut + rand(-0.15, 0.15),
-            yaw: rand(0, Math.PI * 2),
-            roll: -Math.sin(a) * tiltOut + rand(-0.15, 0.15),
-            scale: rand(0.52, 0.95) * (tile === 5 ? 1.18 : 1.0),
+            pitch: rand(-0.4, 0.4),
+            yaw: rand(-0.6, 0.6),
+            roll: rand(-0.4, 0.4),
+            scale: rand(0.56, 1.02) * (tile === 5 ? 1.18 : 1.0),
             tile,
             seed: rng(),
             stemBaseY: terrainHeight(x, z)
@@ -1599,40 +1598,44 @@
         }
       }
 
-      // B) 820 Meadow Flowers around the camera walk & rolling hills (total 950!)
-      const remaining = MEADOW_FLOWER_COUNT - 130;
+      // B) 805 Meadow Flowers around the camera walk & rolling hills (with clear grassy center aisle!)
+      const remaining = MEADOW_FLOWER_COUNT - 145;
       for (let i = 0; i < remaining; i++) {
         const isSpike = i % 5 === 0;
-        const r = 2.2 + Math.pow(rng(), 0.72) * 34.0;
+        const r = 2.25 + Math.pow(rng(), 0.72) * 34.0;
         const a = rng() * Math.PI * 2;
-        const x = Math.cos(a) * r;
+        let x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
+        // Keep a natural grassy walkway corridor along +Z approach (z = 2.4..11.5)
+        if (z > 2.4 && z < 11.5 && Math.abs(x) < 0.85) {
+          x += (x >= 0 ? 1 : -1) * (0.9 + rand(0.1, 0.8));
+        }
         const gy = terrainHeight(x, z);
 
         if (isSpike) {
           const tile = pick([12, 12, 13, 14, 15]);
           spikes.push({
             x,
-            y: gy + rand(0.0, 0.18),
+            y: gy + rand(0.0, 0.16),
             z,
             pitch: rand(-0.22, 0.22),
             yaw: rand(0, Math.PI * 2),
             roll: rand(-0.22, 0.22),
-            scale: rand(0.75, 1.4),
+            scale: rand(0.8, 1.45),
             tile,
             seed: rng()
           });
         } else {
           const tile = Math.floor(rng() * 12);
-          const h = rand(0.34, 0.98);
+          const h = rand(0.32, 0.96);
           blossoms.push({
             x,
             y: gy + h,
             z,
-            pitch: rand(-0.55, 0.55),
-            yaw: rand(0, Math.PI * 2),
-            roll: rand(-0.55, 0.55),
-            scale: rand(0.42, 0.86) * (tile === 5 ? 1.15 : 1.0),
+            pitch: rand(-0.4, 0.4),
+            yaw: rand(-0.7, 0.7),
+            roll: rand(-0.4, 0.4),
+            scale: rand(0.45, 0.88) * (tile === 5 ? 1.15 : 1.0),
             tile,
             seed: rng(),
             stemBaseY: gy
@@ -1856,8 +1859,8 @@
       const textScale = isPortrait ? 0.68 : 1.08;
       const skyCenter = new THREE.Vector3(0, 5.2, -7.2);
 
-      // 1) "for you" points
-      const rawTextPts = sampleTextPoints(SKY_MESSAGE, '220px "Great Vibes", "Brush Script MT", cursive', 1650);
+      // 1) "for you" points (crisp dense Great Vibes calligraphy)
+      const rawTextPts = sampleTextPoints(SKY_MESSAGE, '220px "Great Vibes", "Brush Script MT", cursive', 2200);
       const textTargets = rawTextPts.map((p) =>
         new THREE.Vector3(
           skyCenter.x + p.x * textScale,
@@ -2029,8 +2032,8 @@
             vec4 mv = modelViewMatrix * vec4(pos, 1.0);
             float dist = max(-mv.z, 1.0);
 
-            float sizeBase = (pType > 1.5 ? 24.0 : 28.0) * (1.0 - trailIdx * 0.14);
-            gl_PointSize = clamp(sizeBase * uPixelRatio * (5.5 / dist), 1.5, 22.0);
+            float sizeBase = (pType > 1.5 ? 14.0 : 12.0) * (1.0 - trailIdx * 0.16);
+            gl_PointSize = clamp(sizeBase * uPixelRatio * (6.2 / dist), 1.4, 13.0);
 
             vColor = aColor;
             vAlpha = clamp(baseAlpha, 0.0, 1.0);
@@ -2046,11 +2049,11 @@
             float d = length(c) * 2.0;
             if (d > 1.0) discard;
 
-            float core = exp(-d * d * 7.5);
-            float halo = pow(max(0.0001, 1.0 - d), 2.4) * 0.65;
+            float core = exp(-d * d * 12.0);
+            float halo = pow(max(0.0001, 1.0 - d), 3.0) * 0.42;
             float a = (core + halo) * vAlpha;
 
-            gl_FragColor = vec4(vColor * (1.1 + core * 0.6), a);
+            gl_FragColor = vec4(vColor * (0.95 + core * 0.45), a);
           }
         `
       });
@@ -2205,16 +2208,16 @@
 
       const t = timelineTime;
 
-      // Intro fade & clock HUD appear as camera enters the meadow
-      if (t > 3.6 && !introOverlay.classList.contains('fade-out')) {
+      // Intro fade & clock HUD appear right as spiral finishes (~4.6s)
+      if (t > 4.2 && !introOverlay.classList.contains('fade-out')) {
         introOverlay.classList.add('fade-out');
       }
-      if (t > 4.4 && !clockHud.classList.contains('visible')) {
+      if (t > 5.0 && !clockHud.classList.contains('visible')) {
         clockHud.classList.add('visible');
       }
 
       // Compute Time-Of-Day Progress (0 = 18:35 Golden Hour, 1 = 21:00 Night)
-      const autoTod = smoothstep(4.2, 19.5, t);
+      const autoTod = smoothstep(4.8, 19.5, t);
       const tod = lockedTimeOfDay !== null ? lockedTimeOfDay : autoTod;
 
       const dusk = smoothstep(0.05, 0.45, tod);
@@ -2234,12 +2237,13 @@
       if (lockedTimeOfDay !== null) {
         sharedUniforms.uFireflyGlow.value = lockedTimeOfDay >= 0.72 ? 1.0 : 0.0;
       } else {
-        sharedUniforms.uFireflyGlow.value = smoothstep(13.2, 20.8, t);
+        sharedUniforms.uFireflyGlow.value = smoothstep(13.6, 20.8, t);
       }
 
-      // Bloom strengthens softly as night & fireflies glow
-      bloomPass.strength = lerp(0.22, 0.56, night);
-      bloomPass.threshold = lerp(0.84, 0.56, night);
+      // Gentle, crisp bloom (never washes out flower petals!)
+      bloomPass.strength = lerp(0.05, 0.17, night);
+      bloomPass.threshold = lerp(0.94, 0.84, night);
+      renderer.toneMappingExposure = lerp(1.02, 0.94, night);
 
       updateClockHUD(tod);
 
